@@ -321,6 +321,7 @@ const ensureSampleProducts = async () => {
 
 const getSortOption = (sortBy) => {
     if (sortBy === 'best-selling') return { sold: -1 };
+    if (sortBy === 'most-viewed') return { viewCount: -1 };
     if (sortBy === 'price-low') return { salePrice: 1 };
     if (sortBy === 'price-high') return { salePrice: -1 };
     return { isNewest: -1, createdAt: -1 };
@@ -336,7 +337,13 @@ export const getProducts = async (req, res) => {
             maxPrice = 200000,
             promotionOnly = 'false',
             sortBy = 'newest',
+            page = 1,
+            limit = 6,
         } = req.query;
+
+        const pageNumber = Math.max(Number(page) || 1, 1);
+        const limitNumber = Math.max(Number(limit) || 6, 1);
+        const skip = (pageNumber - 1) * limitNumber;
 
         const filter = {
             salePrice: { $lte: Number(maxPrice) || 200000 },
@@ -354,11 +361,22 @@ export const getProducts = async (req, res) => {
             filter.isPromotion = true;
         }
 
-        const products = await Product.find(filter).sort(getSortOption(sortBy)).lean();
+        const total = await Product.countDocuments(filter);
+        const products = await Product.find(filter)
+            .sort(getSortOption(sortBy))
+            .skip(skip)
+            .limit(limitNumber)
+            .lean();
 
         return res.status(200).json({
             errCode: 0,
             products,
+            pagination: {
+                page: pageNumber,
+                limit: limitNumber,
+                total,
+                hasMore: skip + products.length < total,
+            },
         });
     } catch (error) {
         return res.status(500).json({
@@ -372,7 +390,11 @@ export const getProductById = async (req, res) => {
     try {
         await ensureSampleProducts();
 
-        const product = await Product.findOne({ id: req.params.id }).lean();
+        const product = await Product.findOneAndUpdate(
+            { id: req.params.id },
+            { $inc: { viewCount: 1 } },
+            { new: true }
+        ).lean();
 
         if (!product) {
             return res.status(404).json({
@@ -389,6 +411,46 @@ export const getProductById = async (req, res) => {
         return res.status(500).json({
             errCode: -1,
             errMessage: 'Lỗi server khi lấy chi tiết sản phẩm',
+        });
+    }
+};
+
+export const getTopProducts = async (req, res) => {
+    try {
+        await ensureSampleProducts();
+
+        const {
+            type = 'best-selling',
+            page = 1,
+            limit = 10,
+        } = req.query;
+
+        const pageNumber = Math.max(Number(page) || 1, 1);
+        const limitNumber = Math.max(Number(limit) || 10, 1);
+        const skip = (pageNumber - 1) * limitNumber;
+        const sortOption = type === 'most-viewed' ? { viewCount: -1 } : { sold: -1 };
+
+        const total = await Product.countDocuments();
+        const products = await Product.find({})
+            .sort(sortOption)
+            .skip(skip)
+            .limit(limitNumber)
+            .lean();
+
+        return res.status(200).json({
+            errCode: 0,
+            products,
+            pagination: {
+                page: pageNumber,
+                limit: limitNumber,
+                total,
+                hasMore: skip + products.length < total,
+            },
+        });
+    } catch (error) {
+        return res.status(500).json({
+            errCode: -1,
+            errMessage: 'Lỗi server khi lấy sản phẩm nổi bật',
         });
     }
 };

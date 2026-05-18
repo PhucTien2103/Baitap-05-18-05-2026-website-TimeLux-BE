@@ -10,6 +10,7 @@ const productSchema = new mongoose.Schema({
     discount: { type: Number, default: 0 },
     stock: { type: Number, default: 0 },
     sold: { type: Number, default: 0 },
+    viewCount: { type: Number, default: 0 },
     isPromotion: { type: Boolean, default: false },
     isNewest: { type: Boolean, default: false },
     isBestSeller: { type: Boolean, default: false },

@@ -19,7 +19,7 @@ import {
     authorizeRoles 
 } from "../middleware/loginMiddleware";
 import userManagementController from "../controllers/userManagement.controller.js";
-import { getProductById, getProducts } from "../controllers/product.controller.js";
+import { getProductById, getProducts, getTopProducts } from "../controllers/product.controller.js";
 import { createUserValidator, updateUserValidator, deleteUserValidator } from "../middleware/userManagement.middleware.js";
 
 let router = express.Router();
@@ -43,6 +43,7 @@ let initWebRoutes = (app) => {
     router.get('/moderator/profile', authenticateToken, authorizeModerator, loginController.getModeratorProfile);
 
     router.get('/api/products', authenticateToken, authorizeUser, getProducts);
+    router.get('/api/products/top', authenticateToken, authorizeUser, getTopProducts);
     router.get('/api/products/:id', authenticateToken, authorizeUser, getProductById);
 
     router.get('/admin/users', authenticateToken, authorizeRoles('R1', 'R3'), userManagementController.listUsers);

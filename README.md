@@ -1,6 +1,6 @@
 # TimeLux Backend
 
-TimeLux Backend is a Node.js and Express API server for a luxury watch e-commerce website. The backend provides authentication, role-based authorization, user profile APIs, user management APIs, and product APIs used by the frontend storefront.
+TimeLux Backend is a Node.js and Express API server for a luxury watch storefront. The backend provides authentication, role-based authorization, profile APIs, user management APIs, and product APIs for catalog pagination, top-selling products, most-viewed products, and product detail tracking.
 
 ## Tech Stack
 
@@ -35,7 +35,11 @@ The product storefront APIs are protected and available for authenticated users 
 - Forgot password and reset password with OTP.
 - Profile API for User, Admin, and Moderator.
 - User management API for Admin and Moderator flow.
-- Product API for the TimeLux storefront.
+- Product listing API with search, category filter, price filter, promotion filter, sorting, and pagination.
+- Top 10 best-selling products API based on `sold`.
+- Top 10 most-viewed products API based on `viewCount`.
+- Product detail API that increments `viewCount` when a product is opened.
+- Automatic insertion of sample TimeLux products when the product collection is empty.
 
 ## Environment Variables
 
@@ -87,11 +91,11 @@ npx babel-node src/seedData.js
 Sample accounts created by the seed script:
 
 ```txt
-Admin:     configured by ADMIN_EMAIL and ADMIN_PASSWORD in .env
-Moderator: configured by MODERATOR_EMAIL and MODERATOR_PASSWORD in .env
-User:      user@chatapp.com / User@123
-User:      khang@chatapp.com / Khang@123
-Inactive:  inactive@chatapp.com / Inactive@123
+Admin:      configured by ADMIN_EMAIL and ADMIN_PASSWORD in .env
+Moderator:  configured by MODERATOR_EMAIL and MODERATOR_PASSWORD in .env
+User:       user@chatapp.com / User@123
+User:       khang@chatapp.com / Khang@123
+Inactive:   inactive@chatapp.com / Inactive@123
 ```
 
 Passwords are hashed before being stored in MongoDB.
@@ -148,6 +152,7 @@ Access control:
 
 ```txt
 GET /api/products
+GET /api/products/top
 GET /api/products/:id
 ```
 
@@ -158,7 +163,11 @@ authenticateToken
 authorizeUser
 ```
 
-Supported query parameters for `GET /api/products`:
+### Product Catalog
+
+`GET /api/products` supports filters, sorting, and pagination.
+
+Supported query parameters:
 
 ```txt
 search
@@ -166,6 +175,8 @@ category
 maxPrice
 promotionOnly
 sortBy
+page
+limit
 ```
 
 Supported `sortBy` values:
@@ -173,6 +184,7 @@ Supported `sortBy` values:
 ```txt
 newest
 best-selling
+most-viewed
 price-low
 price-high
 ```
@@ -180,14 +192,66 @@ price-high
 Example:
 
 ```txt
-GET /api/products?search=rose&category=Women's Watches&maxPrice=5000&promotionOnly=true&sortBy=price-low
+GET /api/products?search=rose&category=Women's Watches&maxPrice=5000&promotionOnly=true&sortBy=price-low&page=1&limit=6
 ```
+
+Response shape:
+
+```json
+{
+  "errCode": 0,
+  "products": [],
+  "pagination": {
+    "page": 1,
+    "limit": 6,
+    "total": 14,
+    "hasMore": true
+  }
+}
+```
+
+### Top Products
+
+`GET /api/products/top` returns paginated top products for horizontal carousel UI.
+
+Supported query parameters:
+
+```txt
+type=best-selling
+type=most-viewed
+page
+limit
+```
+
+Examples:
+
+```txt
+GET /api/products/top?type=best-selling&page=1&limit=10
+GET /api/products/top?type=most-viewed&page=1&limit=10
+```
+
+Sorting rules:
+
+```txt
+best-selling -> sold descending
+most-viewed  -> viewCount descending
+```
+
+### Product Detail
 
 Product detail example:
 
 ```txt
 GET /api/products/watch-1
 ```
+
+When a product detail is requested, the API increments:
+
+```txt
+viewCount
+```
+
+This value is used by the most-viewed products API.
 
 ## Product Data Model
 
@@ -203,6 +267,7 @@ salePrice
 discount
 stock
 sold
+viewCount
 isPromotion
 isNewest
 isBestSeller
